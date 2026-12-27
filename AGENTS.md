@@ -84,3 +84,14 @@ Run these checks before declaring work complete (adjust script names only if `pa
 - Immediately after opening a pull request, link its full URL to the active Orca worktree with `orca reference add <pull-request-url> --worktree active --json`. Confirm the PR appears in `linkedItems`; this is required for PR-aware automation and merged-worktree cleanup.
 - Keep commits focused and keep `main` runnable. The Husky pre-commit hook must run `pnpm typecheck` and `pnpm lint`; do not bypass it without explaining why.
 - Typechecking and linting run locally through the pre-commit hook, not in GitHub Actions. Pull requests run only the advisory OpenCode review. After a merge to `main`, CI builds the app and runs Playwright E2E tests, opening or updating an issue on failure. Do not make the AI review a required merge check or an automatic approval.
+
+### Pull request verification and proof
+
+- Every newly opened pull request, including drafts, must contain both exact verification commands/outcomes and reviewer-accessible proof attached or embedded in the PR description. Local filesystem paths alone are not proof.
+- Drafts with incomplete verification must attach evidence of their current state and explicitly disclose failing, pending or unrun checks. Full proof is required before marking ready for review.
+- Proof must fit the change:
+  - **UI changes:** representative screenshot(s) or video of the changed real user flow.
+  - **API/persistence changes:** test reports/logs and, where relevant, byte/restart evidence.
+  - **Documentation/process-only changes:** lint/typecheck output or another reviewable artifact.
+- Never commit real client/K3 data or generated databases/uploads solely as evidence.
+- Follow `.github/pull_request_template.md` (Summary, Verification, Proof of testing). This is a PR description guardrail only: do not add new CI checks or change the local pre-commit, advisory PR review or post-merge E2E pipeline.
