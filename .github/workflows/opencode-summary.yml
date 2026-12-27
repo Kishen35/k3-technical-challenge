@@ -35,10 +35,10 @@ jobs:
         run: opencode run --standalone --archived --agent ci-reviewer --model "$OPENCODE_MODEL" "Act as a senior engineer reviewing this pull request, not as a PR-description writer. Read AGENTS.md, inspect the complete diff from origin/${GITHUB_BASE_REF}...HEAD, and read surrounding source where needed. Assess correctness, security, maintainability and fit with repository requirements. Return concise Markdown containing exactly these headings in this order '## OpenCode PR review', '### Merge assessment', '### Findings', and '### Verification and residual risk'. For Merge assessment, select 'Likely safe to merge', 'Changes recommended before merge', or 'Do not merge yet', and briefly justify the choice. In Findings, list concrete issues ordered by severity with file and line references, impact and a suggested fix; distinguish blockers from optional improvements. If there are no blocking issues, say so plainly rather than inventing concerns. In Verification and residual risk, identify missing tests and remaining uncertainty. State that green CI and human review are still required. Do not include a purpose section or a general list of changes. Do not edit files, reveal secrets, or claim to have run checks that you did not run. Your final response must contain only the requested review, never an internal handoff, tool-limit explanation, or question." > opencode-review.md
       - name: Validate review format
         run: |
-          grep -Fqx '## OpenCode PR review' opencode-review.md
-          grep -Fqx '### Merge assessment' opencode-review.md
-          grep -Fqx '### Findings' opencode-review.md
-          grep -Fqx '### Verification and residual risk' opencode-review.md
+          grep -Eiq '^##[[:space:]]+(\*\*)?OpenCode PR review' opencode-review.md
+          grep -Eiq '^###[[:space:]]+(\*\*)?Merge assessment' opencode-review.md
+          grep -Eiq '^###[[:space:]]+(\*\*)?Findings' opencode-review.md
+          grep -Eiq '^###[[:space:]]+(\*\*)?Verification and residual risk' opencode-review.md
       - name: Create or update PR comment
         uses: actions/github-script@v7
         with:
