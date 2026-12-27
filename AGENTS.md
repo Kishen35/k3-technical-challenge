@@ -82,4 +82,4 @@ Run these checks before declaring work complete (adjust script names only if `pa
 - Document architecture, trade-offs, and deferred items concisely in `README.md` (no separate sprawl unless the doc grows large).
 - Every agent must work in a separate worktree on a short-lived feature branch off `main`, then push that branch and open a pull request. Never commit directly to `main` or share a worktree with another agent.
 - Keep commits focused and keep `main` runnable. The Husky pre-commit hook must run `pnpm typecheck` and `pnpm lint`; do not bypass it without explaining why.
-- Typechecking and linting run locally through the pre-commit hook, not in GitHub Actions. Pull request and post-merge CI runs API tests, a production build, and Playwright E2E tests. Do not make the advisory OpenCode PR summary a required merge check.
+- Typechecking and linting run locally through the pre-commit hook, not in GitHub Actions. Pull request and post-merge CI runs API tests, a production build, and Playwright E2E tests. Do not make the advisory OpenCode PR review a required merge check or an automatic approval.

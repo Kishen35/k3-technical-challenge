@@ -37,11 +37,11 @@ Every agent works in a separate worktree on a short-lived branch and opens a pul
 
 Typechecking and linting run locally through the pre-commit hook, not in GitHub Actions. CI runs API tests, a production build and browser E2E tests on pull requests and after merges to `main`. A post-merge E2E failure uploads Playwright diagnostics and creates or updates the open issue titled **Post-merge E2E tests failing on main**.
 
-### OpenCode PR summaries
+### OpenCode PR reviews
 
-Non-draft pull requests can receive an OpenCode-generated summary when they are opened, updated, reopened or marked ready for review. Summaries are advisory; the deterministic CI jobs remain the source of truth.
+Non-draft pull requests can receive an OpenCode code review when they are opened, updated, reopened or marked ready for review. Reviews provide an advisory merge assessment, severity-ordered findings with file references, and verification gaps. They are not PR descriptions or automatic approvals: green deterministic CI and human review remain necessary.
 
-The summary workflow is disabled until these repository settings are configured:
+The review workflow is disabled until these repository settings are configured:
 
 1. Add an Actions secret named `OPENCODE_API_KEY` containing an OpenCode API key.
 2. Add an Actions variable named `OPENCODE_SUMMARY_ENABLED` with the value `true`.
@@ -54,4 +54,4 @@ gh secret set OPENCODE_API_KEY
 gh variable set OPENCODE_SUMMARY_ENABLED --body true
 ```
 
-For security, automatic summaries run only for pull requests from branches in this repository, not forks. Re-running the workflow updates its existing summary comment instead of adding another one.
+For security, automatic reviews run only for pull requests from branches in this repository, not forks. Re-running the workflow updates its existing review comment instead of adding another one.
