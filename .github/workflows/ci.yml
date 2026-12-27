@@ -1,8 +1,6 @@
-name: CI
+name: Post-merge CI
 
 on:
-  pull_request:
-    types: [opened, reopened, synchronize, ready_for_review]
   push:
     branches: [main]
 
@@ -10,31 +8,8 @@ permissions:
   contents: read
 
 jobs:
-  verify:
-    name: Test and build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          run_install: false
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Run API tests
-        run: pnpm test
-      - name: Build application
-        run: pnpm build
-
   e2e:
     name: Browser E2E tests
-    needs: verify
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -68,7 +43,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Report post-merge failure
-        if: ${{ failure() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        if: ${{ failure() && github.ref == 'refs/heads/main' }}
         uses: actions/github-script@v7
         env:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

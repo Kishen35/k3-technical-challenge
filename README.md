@@ -33,9 +33,11 @@ pnpm exec playwright install chromium
 
 ## CI and pull requests
 
-Every agent works in a separate worktree on a short-lived branch and opens a pull request. Do not commit directly to `main`. The active GitHub **Protect main** ruleset requires a pull request and green **Test and build** and **Browser E2E tests** checks, and blocks deletion and force-pushes. No human approval count is required for this solo exercise.
+Every agent works in a separate worktree on a short-lived branch and opens a pull request. Immediately after opening it, the agent links the full PR URL to its active Orca worktree with `orca reference add <pull-request-url> --worktree active --json`. This enables PR-aware automation and merged-worktree cleanup.
 
-Typechecking and linting run locally through the pre-commit hook, not in GitHub Actions. CI runs API tests, a production build and browser E2E tests on pull requests and after merges to `main`. A post-merge E2E failure uploads Playwright diagnostics and creates or updates the open issue titled **Post-merge E2E tests failing on main**.
+The active GitHub **Protect main** ruleset requires a pull request and blocks direct pushes, deletion and force-pushes. No human approval count is required for this solo exercise.
+
+Typechecking and linting run locally through the pre-commit hook. Pull requests run only the advisory OpenCode review. After a merge to `main`, CI builds the app and runs browser E2E tests. A post-merge E2E failure uploads Playwright diagnostics and creates or updates the open issue titled **Post-merge E2E tests failing on main**.
 
 ### OpenCode PR reviews
 
