@@ -14,6 +14,8 @@ jobs:
     permissions:
       contents: read
       issues: write
+    env:
+      RUN_ID: pstack-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -32,14 +34,32 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
       - name: Run Playwright tests
         run: pnpm test:e2e
+      - name: Run pstack document portal verification
+        run: |
+          set -o pipefail
+          node .cursor/skills/verify-k3-document-portal/helpers/verify-k3.mjs launch --run-id "$RUN_ID"
+          node .cursor/skills/verify-k3-document-portal/helpers/verify-k3.mjs doctor --run-id "$RUN_ID" | tee "test-results/pstack-verification/evidence/$RUN_ID/doctor.json"
+          node .cursor/skills/verify-k3-document-portal/helpers/verify-k3.mjs drive --run-id "$RUN_ID" --feature all
+      - name: Clean up pstack verification
+        if: ${{ always() }}
+        run: node .cursor/skills/verify-k3-document-portal/helpers/verify-k3.mjs cleanup --run-id "$RUN_ID"
       - name: Upload Playwright diagnostics
-        if: ${{ failure() }}
+        if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
           name: playwright-results-${{ github.run_number }}
           path: |
             playwright-report/
             test-results/
+            !test-results/pstack-verification/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Upload pstack verification evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: pstack-verification-${{ github.run_id }}-${{ github.run_attempt }}
+          path: test-results/pstack-verification/evidence/
           if-no-files-found: ignore
           retention-days: 7
       - name: Report post-merge failure
@@ -47,16 +67,21 @@ jobs:
         uses: actions/github-script@v7
         env:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          PLAYWRIGHT_ARTIFACT: playwright-results-${{ github.run_number }}
+          PSTACK_ARTIFACT: pstack-verification-${{ github.run_id }}-${{ github.run_attempt }}
         with:
           script: |
-            const title = "Post-merge E2E tests failing on main";
+            const title = "Post-merge verification failing on main";
+            const legacyTitle = "Post-merge E2E tests failing on main";
             const body = [
-              "The browser E2E suite failed after a merge to `main`.",
+              "Post-merge verification failed after a merge to `main`. This covers the browser E2E suite (`pnpm test:e2e`) and the deterministic pstack document-portal verification (`verify-k3.mjs`).",
               "",
               `- Commit: \`${context.sha}\``,
               `- Workflow run: ${process.env.RUN_URL}`,
+              `- Playwright diagnostics artifact: \`${process.env.PLAYWRIGHT_ARTIFACT}\``,
+              `- pstack verification evidence artifact: \`${process.env.PSTACK_ARTIFACT}\``,
               "",
-              "Download the Playwright diagnostics artifact from the workflow run, investigate the failure, and keep `main` runnable.",
+              "Download the run artifacts from the workflow run. In the pstack verification evidence artifact, start with `cleanup-receipt.json`, `doctor.json`, `drive-all.json` and `server-logs/`, then investigate the failure and keep `main` runnable.",
             ].join("\n");
             const { data: issues } = await github.rest.issues.listForRepo({
               owner: context.repo.owner,
@@ -64,7 +89,9 @@ jobs:
               state: "open",
               per_page: 100,
             });
-            const existing = issues.find((issue) => issue.title === title && !issue.pull_request);
+            const existing = issues.find(
+              (issue) => (issue.title === title || issue.title === legacyTitle) && !issue.pull_request,
+            );
 
             if (existing) {
               await github.rest.issues.createComment({

@@ -63,7 +63,7 @@ Every agent works in a separate worktree on a short-lived branch and opens a pul
 
 The active GitHub **Protect main** ruleset requires a pull request and blocks direct pushes, deletion and force-pushes. No human approval count is required for this solo exercise.
 
-Typechecking and linting run locally through the pre-commit hook. Pull requests run only the advisory OpenCode review. After a merge to `main`, CI builds the app and runs browser E2E tests. A post-merge E2E failure uploads Playwright diagnostics and creates or updates the open issue titled **Post-merge E2E tests failing on main**.
+Typechecking and linting run locally through the pre-commit hook. Pull requests run only the advisory OpenCode review. After a merge to `main`, CI builds the app, runs browser E2E tests, then runs the deterministic pstack document-portal verification helper (`launch`, `doctor`, `drive --feature all`) under a unique run id derived from the workflow run and attempt. Cleanup always runs afterwards with `cleanup --run-id`, stopping only the run's verified PID, removing scratch databases and state, and retaining evidence. Playwright diagnostics (`playwright-results-<run_number>`) and pstack evidence (`pstack-verification-<run_id>-<run_attempt>`, including `cleanup-receipt.json`, `drive-all.json` and server logs) are uploaded as workflow artifacts on success and failure; scratch databases, state files and secrets are not uploaded. A post-merge failure creates or updates the open issue titled **Post-merge verification failing on main**, linking the run and artifacts. Hosted Ubuntu execution of the pstack helper is verified after merge; local Windows runs prove the commands but not the hosted Ubuntu environment.
 
 ### OpenCode PR reviews
 
