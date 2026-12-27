@@ -33,13 +33,13 @@ pnpm exec playwright install chromium
 
 ## CI and pull requests
 
-Every agent works in a separate worktree on a short-lived branch and opens a pull request. Do not commit directly to `main`.
+Every agent works in a separate worktree on a short-lived branch and opens a pull request. Do not commit directly to `main`. The active GitHub **Protect main** ruleset requires a pull request and green **Test and build** and **Browser E2E tests** checks, and blocks deletion and force-pushes. No human approval count is required for this solo exercise.
 
 Typechecking and linting run locally through the pre-commit hook, not in GitHub Actions. CI runs API tests, a production build and browser E2E tests on pull requests and after merges to `main`. A post-merge E2E failure uploads Playwright diagnostics and creates or updates the open issue titled **Post-merge E2E tests failing on main**.
 
 ### OpenCode PR reviews
 
-Non-draft pull requests can receive an OpenCode code review when they are opened, updated, reopened or marked ready for review. Reviews provide an advisory merge assessment, severity-ordered findings with file references, and verification gaps. They are not PR descriptions or automatic approvals: green deterministic CI and human review remain necessary. A dedicated read-only OpenCode agent limits reviews to repository inspection and git history/diff commands, with no edits, tests, package installation or web access. The workflow validates the required review headings before publishing, so malformed model output fails the advisory job instead of replacing the previous review.
+Non-draft pull requests can receive an OpenCode code review when they are opened, updated, reopened or marked ready for review. Reviews are limited to 120 words and three actionable findings, with an advisory merge assessment, file references and concrete fixes. They are not PR descriptions or automatic approvals: green deterministic CI and human review remain necessary. A dedicated read-only OpenCode agent limits reviews to repository inspection and git history/diff commands, with no edits, tests, package installation or web access. The workflow validates the required review headings before publishing, so malformed model output fails the advisory job instead of replacing the previous review.
 
 The review workflow is disabled until these repository settings are configured:
 
