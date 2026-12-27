@@ -4,6 +4,7 @@ Engineering rules, architecture boundaries, and verification requirements for th
 
 ## Scope & Data Hygiene
 
+- Reference requirements doc: [`docs/full-stack-software-engineer-interview-challenge-v3.docx`](docs/full-stack-software-engineer-interview-challenge-v3.docx) — check it for functional requirements, out-of-scope boundaries, and acceptance expectations before expanding scope.
 - Multi-brand client portal **document upload** feature where permissions depend on a user's organisation and role (`uploader` or `viewer`).
 - **Synthetic data only.** Never commit, seed, test with, or pass real client or K3 data into AI tools or external services.
 
