@@ -35,7 +35,7 @@ pnpm exec playwright install chromium
 
 Every agent works in a separate worktree on a short-lived branch and opens a pull request. Do not commit directly to `main`.
 
-CI runs typechecking, linting, API tests, a production build and browser E2E tests on pull requests and after merges to `main`. A post-merge E2E failure uploads Playwright diagnostics and creates or updates the open issue titled **Post-merge E2E tests failing on main**.
+Typechecking and linting run locally through the pre-commit hook, not in GitHub Actions. CI runs API tests, a production build and browser E2E tests on pull requests and after merges to `main`. A post-merge E2E failure uploads Playwright diagnostics and creates or updates the open issue titled **Post-merge E2E tests failing on main**.
 
 ### OpenCode PR summaries
 
