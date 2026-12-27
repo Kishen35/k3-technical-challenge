@@ -1,0 +1,82 @@
+# AGENTS.md
+
+Engineering rules, architecture boundaries, and verification requirements for this repository.
+
+## Scope & Data Hygiene
+
+- Multi-brand client portal **document upload** feature where permissions depend on a user's organisation and role (`uploader` or `viewer`).
+- **Synthetic data only.** Never commit, seed, test with, or pass real client or K3 data into AI tools or external services.
+
+## Tech Stack
+
+- **Runtime / Language:** Node.js + TypeScript (`strict: true`, `noUncheckedIndexedAccess: true`)
+- **Package manager:** `pnpm`
+- **Backend:** Express
+- **Frontend:** Vite + React
+- **Database:** SQLite (`better-sqlite3`, persisted at `./data/app.db`)
+- **Validation:** Zod
+- **Tests:** Vitest + Supertest (API, authz, restart persistence) and Playwright (end-to-end UI)
+
+Keep the design minimal: a single-process modular monolith (`server/` + `web/`). Do not add microservices, Docker requirements, external object storage, or heavy UI libraries unless explicitly requested.
+
+## Architecture & API Conventions
+
+All document routes are organisation-scoped and mount behind one shared authorisation guard:
+
+```text
+GET  /api/orgs/:orgId/documents
+POST /api/orgs/:orgId/documents
+GET  /api/orgs/:orgId/documents/:documentId
+```
+
+- **Authz middleware first:** Every `/api/orgs/:orgId/*` route must pass through a single server-side guard that resolves the user's membership and role from SQLite before running the handler — and **before** buffering multipart upload bytes.
+- **Single source of truth for tenant scope:** Read organisation context strictly from `req.params.orgId`. Ignore any `orgId` sent in query params or request bodies.
+- **Production serving:** Express serves both `/api` and the built Vite assets from `dist/` on one port.
+
+## Data Model & Persistence
+
+SQLite tables (file-backed at `./data/app.db`, gitignored):
+
+- `users (id, name)`
+- `organisations (id, name)`
+- `memberships (user_id, organisation_id, role)` — role is `'uploader'` or `'viewer'`
+- `documents (id, organisation_id, original_name, mime_type, size_bytes, content BLOB, uploaded_by, created_at)`
+
+Rules:
+
+- Store file bytes as a SQLite `BLOB` so metadata and file content commit atomically and survive process restarts without orphan files.
+- **Seeding must be idempotent** (`INSERT OR IGNORE` / existence checks). Restarting the app must never wipe uploaded documents or duplicate seeded rows.
+- Default synthetic seed: one test user (`uploader` in Organisation A, `viewer` in Organisation B) and one sample document in Organisation B.
+
+## Security Invariants (Non-Negotiable)
+
+1. **Never trust client-supplied identity or role.** Resolve the user on the server (seeded auth stub for this slice) and read their role exclusively from the `memberships` table.
+2. **Prevent cross-tenant access (IDOR / BOLA).** Always scope document queries by **both** `id` and `organisation_id` (`WHERE id = ? AND organisation_id = ?`). Return `404` when a document is not found in the requested organisation so existence is not leaked across organisations.
+3. **Reject unauthorised uploads early.** Return `403` for `viewer` or non-member `POST` requests before parsing or storing uploaded file bytes.
+4. **Parameterized SQL only.** Never interpolate request values into SQL strings.
+5. **Upload hygiene.** Enforce maximum file size and an allowlist of MIME types / extensions. Treat `original_name` strictly as untrusted display data (never use it as a filesystem path).
+6. **Safe downloads.** Serve downloaded content with `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`. Never expose uploaded files through a public static directory.
+7. **Generic errors.** Do not leak stack traces, SQL errors, or internal paths in API responses.
+
+## Code Quality & Drift Guardrails
+
+- Keep changes small, cohesive, and scoped to the task. Avoid speculative abstractions.
+- Validate route params and inputs with Zod at the HTTP boundary.
+- Do not weaken `tsconfig` strict flags, bypass shared authz middleware, or skip/delete tests to make checks pass.
+- Any new route under `/api/orgs/:orgId` must include integration tests covering authorised access, rejected role access, and cross-organisation isolation.
+- Do not assume hiding UI controls enforces security — always verify rejection directly against the HTTP API.
+
+## Verification
+
+Run these checks before declaring work complete (adjust script names only if `package.json` defines equivalents):
+
+- `pnpm typecheck`
+- `pnpm lint`
+- `pnpm test` — includes server-side role/org enforcement and a **fresh-process restart test** (upload -> stop server & close DB -> start fresh server on same DB -> confirm document is listed and bytes match)
+- `pnpm test:e2e` — Playwright journey covering org switching, list isolation, upload availability per role, upload success state, and upload failure state
+- `pnpm build`
+
+## Documentation & Git Workflow
+
+- Document architecture, trade-offs, and deferred items concisely in `README.md` (no separate sprawl unless the doc grows large).
+- Work on short-lived feature branches off `main` with focused commits and keep `main` runnable.
