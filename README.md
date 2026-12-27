@@ -39,7 +39,7 @@ Typechecking and linting run locally through the pre-commit hook, not in GitHub 
 
 ### OpenCode PR reviews
 
-Non-draft pull requests can receive an OpenCode code review when they are opened, updated, reopened or marked ready for review. Reviews provide an advisory merge assessment, severity-ordered findings with file references, and verification gaps. They are not PR descriptions or automatic approvals: green deterministic CI and human review remain necessary.
+Non-draft pull requests can receive an OpenCode code review when they are opened, updated, reopened or marked ready for review. Reviews provide an advisory merge assessment, severity-ordered findings with file references, and verification gaps. They are not PR descriptions or automatic approvals: green deterministic CI and human review remain necessary. A dedicated read-only OpenCode agent limits reviews to repository inspection and git history/diff commands, with no edits, tests, package installation or web access.
 
 The review workflow is disabled until these repository settings are configured:
 
