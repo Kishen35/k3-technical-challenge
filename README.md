@@ -15,6 +15,32 @@ The web development server runs at `http://127.0.0.1:5173` and proxies API reque
 
 `pnpm install` installs the Husky pre-commit hook. Each commit runs `pnpm typecheck` and `pnpm lint`.
 
+## Backend and API
+
+The Express API serves `/api` and the built Vite assets from `dist/` on one port. SQLite data is stored at `DATABASE_PATH` when set, otherwise `./data/app.db`. The schema (`users`, `organisations`, `memberships`, `documents`) and synthetic seed are created with idempotent `CREATE TABLE IF NOT EXISTS` / `INSERT OR IGNORE` statements, so restarts preserve uploaded documents and never duplicate seeded rows. File bytes are stored as a SQLite `BLOB`.
+
+Seeded synthetic data: user `user-1` (Alex Morgan) is an `uploader` in Organisation A (`org-a`) and a `viewer` in Organisation B (`org-b`); Organisation B starts with one sample text document. Authentication is a server-side seeded stub. Roles are always read from `memberships`, and a shared guard on `/api/orgs/:orgId/*` resolves membership before handlers or multipart parsing run. Organisation scope comes only from the route parameter.
+
+| Method | Route | Access | Response |
+| --- | --- | --- | --- |
+| `GET` | `/api/health` | public | `{ status: "ok" }` |
+| `GET` | `/api/me` | seeded user | `{ id, name, organisations: [{ id, name, role }] }` |
+| `GET` | `/api/orgs/:orgId/documents` | member | `{ documents: DocumentMetadata[] }` |
+| `POST` | `/api/orgs/:orgId/documents` | uploader | `201 { document: DocumentMetadata }` |
+| `GET` | `/api/orgs/:orgId/documents/:documentId` | member | attachment bytes |
+
+`DocumentMetadata` is `{ id, originalName, mimeType, sizeBytes, uploadedBy, createdAt }`. Errors use `{ error: string }` with generic messages. Uploads use multipart field `file`, are limited to 5 MiB, and allow only PDF, plain text, PNG and JPEG when the extension matches the MIME type. Downloads use `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`; uploaded files are never exposed through static serving.
+
+Example with the dev server running:
+
+```sh
+curl http://127.0.0.1:3001/api/me
+curl http://127.0.0.1:3001/api/orgs/org-b/documents
+curl -F "file=@sample.pdf;type=application/pdf" http://127.0.0.1:3001/api/orgs/org-a/documents
+```
+
+`pnpm test` includes Supertest integration coverage for role enforcement, tenant isolation, upload validation and a fresh-process restart test that uploads to a temporary database, stops the server process, starts a new process on the same database, and checks list metadata and downloaded bytes.
+
 ## Verification
 
 ```sh
