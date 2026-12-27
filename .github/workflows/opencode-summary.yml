@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 10
     env:
       OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-      OPENCODE_MODEL: ${{ vars.OPENCODE_MODEL || 'opencode-go/kimi-k3.1-pro' }}
+      OPENCODE_MODEL: ${{ vars.OPENCODE_MODEL || 'opencode-go/deepseek-v4.1-flash-fast' }}
     steps:
       - name: Checkout pull request
         uses: actions/checkout@v4

@@ -45,7 +45,7 @@ The review workflow is disabled until these repository settings are configured:
 
 1. Add an Actions secret named `OPENCODE_API_KEY` containing an OpenCode API key.
 2. Add an Actions variable named `OPENCODE_SUMMARY_ENABLED` with the value `true`.
-3. Optionally set `OPENCODE_MODEL`; it defaults to `opencode-go/kimi-k3.1-pro`.
+3. Optionally set `OPENCODE_MODEL`; it defaults to `opencode-go/deepseek-v4.1-flash-fast` (DeepSeek V4.1 Flash 1214 Fast).
 
 With GitHub CLI, the first two settings can be configured without pasting credentials into chat:
 
