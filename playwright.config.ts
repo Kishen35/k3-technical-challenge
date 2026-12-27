@@ -13,7 +13,7 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   webServer: {
-    command: "pnpm start",
+    command: "pnpm build && pnpm start",
     url: "http://127.0.0.1:3101/api/health",
     reuseExistingServer: false,
     timeout: 30000,

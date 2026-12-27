@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@12.31.0",
   "scripts": {
+    "prepare": "husky",
     "dev": "concurrently -n api,web -c blue,green \"pnpm dev:api\" \"pnpm dev:web\"",
     "dev:api": "tsx watch server/index.ts",
     "dev:web": "vite",
@@ -35,6 +37,7 @@
     "@types/supertest": "^6.0.3",
     "@vitejs/plugin-react": "^4.4.1",
     "concurrently": "^9.1.2",
+    "husky": "^9.1.7",
     "supertest": "^7.1.1",
     "tsx": "^4.19.4",
     "typescript": "^5.8.3",
