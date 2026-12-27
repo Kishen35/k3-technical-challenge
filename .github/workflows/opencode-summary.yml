@@ -34,31 +34,32 @@ jobs:
         run: opencode run --standalone --archived --model "$OPENCODE_MODEL" "Summarise this pull request in concise Markdown for reviewers. Read AGENTS.md and inspect the diff from origin/${GITHUB_BASE_REF}...HEAD. Cover the purpose, key changes, risks and verification performed. Do not edit files or reveal secrets. Return only the summary." > opencode-summary.md
       - name: Create or update PR comment
         uses: actions/github-script@v7
-        script: |
-          const fs = require("node:fs");
-          const marker = "<!-- opencode-summary -->";
-          const body = `${marker}\n${fs.readFileSync("opencode-summary.md", "utf8")}`;
-          const { data: comments } = await github.rest.issues.listComments({
-            owner: context.repo.owner,
-            repo: context.repo.repo,
-            issue_number: context.payload.pull_request.number,
-            per_page: 100,
-          });
-          const existing = comments.find((comment) => comment.body?.includes(marker));
-          const input = {
-            owner: context.repo.owner,
-            repo: context.repo.repo,
-            body,
-          };
-
-          if (existing) {
-            await github.rest.issues.updateComment({
-              ...input,
-              comment_id: existing.id,
-            });
-          } else {
-            await github.rest.issues.createComment({
-              ...input,
+        with:
+          script: |
+            const fs = require("node:fs");
+            const marker = "<!-- opencode-summary -->";
+            const body = `${marker}\n${fs.readFileSync("opencode-summary.md", "utf8")}`;
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
               issue_number: context.payload.pull_request.number,
+              per_page: 100,
             });
-          }
+            const existing = comments.find((comment) => comment.body?.includes(marker));
+            const input = {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body,
+            };
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                ...input,
+                comment_id: existing.id,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                ...input,
+                issue_number: context.payload.pull_request.number,
+              });
+            }
