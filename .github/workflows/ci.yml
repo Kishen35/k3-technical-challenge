@@ -1,19 +1,69 @@
-name: Post-merge CI
+name: PR CI
 
 on:
-  push:
-    branches: [main]
+  pull_request:
+    types: [opened, reopened, ready_for_review, synchronize]
+
+concurrency:
+  group: pr-ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
+  build-test:
+    name: Build and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Lint
+        run: pnpm lint
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Run unit and integration tests
+        run: pnpm test
+      - name: Build application
+        run: pnpm build
+
+  security-audit:
+    name: Security audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Audit high and critical dependency vulnerabilities
+        run: pnpm audit --audit-level=high
+
   e2e:
     name: Browser E2E tests
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      issues: write
+    timeout-minutes: 15
     env:
       RUN_ID: pstack-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
@@ -62,49 +112,114 @@ jobs:
           path: test-results/pstack-verification/evidence/
           if-no-files-found: ignore
           retention-days: 7
-      - name: Report post-merge failure
-        if: ${{ failure() && github.ref == 'refs/heads/main' }}
+
+  review:
+    name: Review pull request
+    needs: [build-test, security-audit, e2e]
+    if: ${{ github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository && vars.OPENCODE_SUMMARY_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    env:
+      OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+      OPENCODE_MODEL: ${{ vars.OPENCODE_MODEL || 'opencode-go/deepseek-v4.1-flash-fast' }}
+    steps:
+      - name: Checkout pull request
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fetch base branch
+        run: git fetch --depth=1 origin "+refs/heads/${GITHUB_BASE_REF}:refs/remotes/origin/${GITHUB_BASE_REF}"
+      - name: Load trusted OpenCode configuration
+        id: trusted-config
+        run: |
+          set -euo pipefail
+          rm -rf .opencode opencode.json opencode.jsonc
+          if ! git cat-file -e "origin/${GITHUB_BASE_REF}:.opencode/agents/ci-reviewer.md" 2>/dev/null; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping OpenCode review because .opencode/agents/ci-reviewer.md is not present on ${GITHUB_BASE_REF}."
+            exit 0
+          fi
+          git checkout "origin/${GITHUB_BASE_REF}" -- .opencode
+          for config in opencode.json opencode.jsonc; do
+            if git cat-file -e "origin/${GITHUB_BASE_REF}:${config}" 2>/dev/null; then
+              git checkout "origin/${GITHUB_BASE_REF}" -- "${config}"
+            fi
+          done
+          echo "available=true" >> "$GITHUB_OUTPUT"
+      - name: Install OpenCode
+        if: steps.trusted-config.outputs.available == 'true'
+        run: npm install --global @opencode/cli
+      - name: Generate review
+        if: steps.trusted-config.outputs.available == 'true'
+        run: >-
+          opencode run --standalone --archived --agent ci-reviewer --model "$OPENCODE_MODEL" "Review this pull request for a human reader and an AI that may implement the fixes. Read AGENTS.md, inspect the complete diff from origin/${GITHUB_BASE_REF}...HEAD, and read surrounding source where needed. Return no more than 120 words with exactly these headings in this order '## OpenCode PR review', '### Merge assessment', '### Findings', and '### Verification'. Use one assessment: 'Likely safe to merge', 'Changes recommended before merge', or 'Do not merge yet'. Give at most three actionable findings, each a single concise bullet with severity, file and line reference, and concrete fix. Include only important correctness or security issues; omit PR summaries, praise, optional nits, speculation and detailed methodology. If there are no blocking issues, say 'No blocking findings'. In Verification, use one sentence for the most important untested risk and state that green CI and human review are required. Do not invent issues or claim unrun checks passed. Return only the review, never internal commentary or questions." > opencode-review.md
+      - name: Validate review format
+        if: steps.trusted-config.outputs.available == 'true'
+        run: |
+          grep -Eiq '^##[[:space:]]+(\*\*)?OpenCode PR review' opencode-review.md
+          grep -Eiq '^###[[:space:]]+(\*\*)?Merge assessment' opencode-review.md
+          grep -Eiq '^###[[:space:]]+(\*\*)?Findings' opencode-review.md
+          grep -Eiq '^###[[:space:]]+(\*\*)?Verification' opencode-review.md
+      - name: Explain skipped review
+        if: steps.trusted-config.outputs.available == 'false'
         uses: actions/github-script@v7
-        env:
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          PLAYWRIGHT_ARTIFACT: playwright-results-${{ github.run_number }}
-          PSTACK_ARTIFACT: pstack-verification-${{ github.run_id }}-${{ github.run_attempt }}
         with:
           script: |
-            const title = "Post-merge verification failing on main";
-            const legacyTitle = "Post-merge E2E tests failing on main";
-            const body = [
-              "Post-merge verification failed after a merge to `main`. This covers the browser E2E suite (`pnpm test:e2e`) and the deterministic pstack document-portal verification (`verify-k3.mjs`).",
-              "",
-              `- Commit: \`${context.sha}\``,
-              `- Workflow run: ${process.env.RUN_URL}`,
-              `- Playwright diagnostics artifact: \`${process.env.PLAYWRIGHT_ARTIFACT}\``,
-              `- pstack verification evidence artifact: \`${process.env.PSTACK_ARTIFACT}\``,
-              "",
-              "Download the run artifacts from the workflow run. In the pstack verification evidence artifact, start with `cleanup-receipt.json`, `doctor.json`, `drive-all.json` and `server-logs/`, then investigate the failure and keep `main` runnable.",
-            ].join("\n");
-            const { data: issues } = await github.rest.issues.listForRepo({
+            const marker = "<!-- opencode-summary -->";
+            const body = `${marker}\n## OpenCode PR review\n\nReview skipped because the trusted reviewer configuration is not present on the base branch. Add .opencode/agents/ci-reviewer.md to the base branch, then synchronize this PR to retry. No PR-controlled reviewer configuration was executed.`;
+            const { data: comments } = await github.rest.issues.listComments({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              state: "open",
+              issue_number: context.payload.pull_request.number,
               per_page: 100,
             });
-            const existing = issues.find(
-              (issue) => (issue.title === title || issue.title === legacyTitle) && !issue.pull_request,
-            );
-
+            const existing = comments.find((comment) => comment.body?.includes(marker));
             if (existing) {
-              await github.rest.issues.createComment({
+              await github.rest.issues.updateComment({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
-                issue_number: existing.number,
+                issue_number: context.payload.pull_request.number,
+                comment_id: existing.id,
                 body,
               });
             } else {
-              await github.rest.issues.create({
+              await github.rest.issues.createComment({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
-                title,
+                issue_number: context.payload.pull_request.number,
                 body,
               });
+            }
+      - name: Create or update PR comment
+        if: steps.trusted-config.outputs.available == 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require("node:fs");
+            const marker = "<!-- opencode-summary -->";
+            const body = `${marker}\n${fs.readFileSync("opencode-review.md", "utf8")}`;
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.payload.pull_request.number,
+              per_page: 100,
+            });
+            const existing = comments.find((comment) => comment.body?.includes(marker));
+            const input = {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body,
+            };
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                ...input,
+                comment_id: existing.id,
+              });
+            } else {
+              await github.rest.issues.createComment(input);
             }
