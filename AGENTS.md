@@ -84,3 +84,14 @@ Run these checks before declaring work complete (adjust script names only if `pa
 - Immediately after opening a pull request, link its full URL to the active Orca worktree with `orca reference add <pull-request-url> --worktree active --json`. Confirm the PR appears in `linkedItems`; this is required for PR-aware automation and merged-worktree cleanup.
 - Keep commits focused and keep `main` runnable. Do not bypass required PR checks without explaining why.
 - Pull requests run linting, typechecking, unit/integration tests, a production build, a high-severity dependency audit, and Playwright E2E tests. All checks must pass before merge; there is no post-merge-only test workflow, custom verification harness, or automated AI-review job.
+
+### Pull request verification and proof
+
+- Every newly opened pull request, including drafts, must contain both exact verification commands/outcomes and reviewer-accessible proof attached or embedded in the PR description. Local filesystem paths alone are not proof.
+- Drafts with incomplete verification must attach evidence of their current state and explicitly disclose failing, pending or unrun checks. Full proof is required before marking ready for review.
+- Proof must fit the change:
+  - **UI changes:** representative screenshot(s) or video of the changed real user flow.
+  - **API/persistence changes:** test reports/logs and, where relevant, byte/restart evidence.
+  - **Documentation/process-only changes:** lint/typecheck output or another reviewable artifact.
+- Never commit real client/K3 data or generated databases/uploads solely as evidence.
+- Follow `.github/pull_request_template.md` (Summary, Verification, Proof of testing). This is a PR description guardrail only: do not add new CI checks or otherwise change the deterministic PR verification pipeline.
