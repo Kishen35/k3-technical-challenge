@@ -65,21 +65,4 @@ The active GitHub **Protect main** ruleset requires a pull request, an up-to-dat
 
 Pull requests run all deterministic verification in GitHub Actions; there are no pre-commit hooks or post-merge-only tests. **Build and tests** runs linting, typechecking, unit/integration tests and the production build. **Security audit** runs `pnpm audit --audit-level=high`. **Browser E2E tests** runs Playwright, then the deterministic pstack document-portal verification helper (`launch`, `doctor`, `drive --feature all`) under a unique run id derived from the workflow run and attempt. Cleanup always runs afterwards with `cleanup --run-id`, stopping only the run's verified PID, removing scratch databases and state, and retaining evidence. Playwright diagnostics (`playwright-results-<run_number>`) and pstack evidence (`pstack-verification-<run_id>-<run_attempt>`, including `cleanup-receipt.json`, `drive-all.json` and server logs) are uploaded as workflow artifacts on success and failure; scratch databases, state files and secrets are not uploaded.
 
-### OpenCode PR reviews
-
-Non-draft pull requests can receive an OpenCode code review after the build/tests, security audit and E2E jobs all succeed. Reviews are limited to 120 words and three actionable findings, with an advisory merge assessment, file references and concrete fixes. They are not PR descriptions, required merge checks or automatic approvals: green deterministic CI and human review remain necessary. A dedicated read-only OpenCode agent limits reviews to repository inspection and git history/diff commands, with no edits, tests, package installation or web access. The workflow validates the required review headings before publishing, so malformed model output fails the advisory job instead of replacing the previous review.
-
-The review workflow is disabled until these repository settings are configured:
-
-1. Add an Actions secret named `OPENCODE_API_KEY` containing an OpenCode API key.
-2. Add an Actions variable named `OPENCODE_SUMMARY_ENABLED` with the value `true`.
-3. Optionally set `OPENCODE_MODEL`; it defaults to `opencode-go/deepseek-v4.1-flash-fast` (DeepSeek V4.1 Flash 1214 Fast).
-
-With GitHub CLI, the first two settings can be configured without pasting credentials into chat:
-
-```sh
-gh secret set OPENCODE_API_KEY
-gh variable set OPENCODE_SUMMARY_ENABLED --body true
-```
-
-For security, automatic reviews run only for pull requests from branches in this repository, not forks. Re-running the workflow updates its existing review comment instead of adding another one.
+AI-assisted development is reviewed through the human walkthrough and verification evidence rather than a separate AI-review service in CI.
