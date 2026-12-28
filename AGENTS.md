@@ -82,5 +82,5 @@ Run these checks before declaring work complete (adjust script names only if `pa
 - Document architecture, trade-offs, and deferred items concisely in `README.md` (no separate sprawl unless the doc grows large).
 - Every agent must work in a separate worktree on a short-lived feature branch off `main`, then push that branch and open a pull request. Never commit directly to `main` or share a worktree with another agent.
 - Immediately after opening a pull request, link its full URL to the active Orca worktree with `orca reference add <pull-request-url> --worktree active --json`. Confirm the PR appears in `linkedItems`; this is required for PR-aware automation and merged-worktree cleanup.
-- Keep commits focused and keep `main` runnable. The Husky pre-commit hook must run `pnpm typecheck` and `pnpm lint`; do not bypass it without explaining why.
-- Typechecking and linting run locally through the pre-commit hook, not in GitHub Actions. Pull requests run only the advisory OpenCode review. After a merge to `main`, CI builds the app and runs Playwright E2E tests, opening or updating an issue on failure. Do not make the AI review a required merge check or an automatic approval.
+- Keep commits focused and keep `main` runnable. Do not bypass required PR checks without explaining why.
+- Pull requests run linting, typechecking, unit/integration tests, a production build, a high-severity dependency audit, and Playwright E2E tests. All checks must pass before merge; there is no post-merge-only test workflow, custom verification harness, or automated AI-review job.
