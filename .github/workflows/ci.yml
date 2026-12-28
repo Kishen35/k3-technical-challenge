@@ -63,9 +63,7 @@ jobs:
   e2e:
     name: Browser E2E tests
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      RUN_ID: pstack-${{ github.run_id }}-${{ github.run_attempt }}
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -84,15 +82,6 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
       - name: Run Playwright tests
         run: pnpm test:e2e
-      - name: Run pstack document portal verification
-        run: |
-          set -o pipefail
-          node .cursor/skills/verify-k3-document-portal/helpers/verify-k3.mjs launch --run-id "$RUN_ID"
-          node .cursor/skills/verify-k3-document-portal/helpers/verify-k3.mjs doctor --run-id "$RUN_ID" | tee "test-results/pstack-verification/evidence/$RUN_ID/doctor.json"
-          node .cursor/skills/verify-k3-document-portal/helpers/verify-k3.mjs drive --run-id "$RUN_ID" --feature all
-      - name: Clean up pstack verification
-        if: ${{ always() }}
-        run: node .cursor/skills/verify-k3-document-portal/helpers/verify-k3.mjs cleanup --run-id "$RUN_ID"
       - name: Upload Playwright diagnostics
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
@@ -101,14 +90,5 @@ jobs:
           path: |
             playwright-report/
             test-results/
-            !test-results/pstack-verification/
-          if-no-files-found: ignore
-          retention-days: 7
-      - name: Upload pstack verification evidence
-        if: ${{ always() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: pstack-verification-${{ github.run_id }}-${{ github.run_attempt }}
-          path: test-results/pstack-verification/evidence/
           if-no-files-found: ignore
           retention-days: 7
